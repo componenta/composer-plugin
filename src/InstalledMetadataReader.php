@@ -56,7 +56,10 @@ final readonly class InstalledMetadataReader
         }
     }
 
-    /** @param list<PhpToken> $tokens */
+    /**
+     * @param list<PhpToken> $tokens
+     * @return array<array-key, mixed>|string|int|bool|null
+     */
     private function value(array $tokens, int &$offset, string $directory, int $depth): array|string|int|bool|null
     {
         if ($depth > 16 || !isset($tokens[$offset])) {

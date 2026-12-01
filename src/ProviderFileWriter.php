@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\ComposerPlugin;
 
+use Componenta\Stdlib\Exception\FileWriteExceptionInterface;
+use Componenta\Stdlib\FileWriteLock;
+use Componenta\Stdlib\FileWriter;
 use RuntimeException;
 
 final readonly class ProviderFileWriter
@@ -55,6 +58,18 @@ final readonly class ProviderFileWriter
             throw new RuntimeException(sprintf('Unable to write to directory "%s".', $directory));
         }
 
+        $this->publish($directory, $file, $contents, $mode);
+
+        clearstatcache(true, $file);
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($file, true);
+        }
+
+        return true;
+    }
+
+    private function publish(string $directory, string $file, string $contents, int $mode): void
+    {
         $tmp = @tempnam($directory, '.componenta-providers-');
         if ($tmp === false) {
             throw new RuntimeException(sprintf('Unable to create temporary file for "%s".', $file));
@@ -66,10 +81,18 @@ final readonly class ProviderFileWriter
                 throw new RuntimeException(sprintf('Temporary file for "%s" is outside the destination directory.', $file));
             }
 
-            if (@file_put_contents($tmp, $contents, LOCK_EX) !== strlen($contents)) {
+            try {
+                // This empty staging file belongs to this publication alone.
+                FileWriter::append($tmp, $contents, FileWriteLock::None);
+            } catch (FileWriteExceptionInterface $error) {
+                throw new RuntimeException(sprintf('Unable to write complete temporary file for "%s".', $file), previous: $error);
+            }
+            if (@filesize($tmp) !== strlen($contents)) {
                 throw new RuntimeException(sprintf('Unable to write complete temporary file for "%s".', $file));
             }
 
+            // tempnam provides private staging on POSIX. Apply the final mode,
+            // including the Windows read-only flag, after the complete write.
             if (!@chmod($tmp, $mode)) {
                 throw new RuntimeException(sprintf('Unable to set permissions for "%s".', $file));
             }
@@ -78,16 +101,11 @@ final readonly class ProviderFileWriter
                 throw new RuntimeException(sprintf('Unable to replace "%s".', $file));
             }
         } finally {
-            if (is_file($tmp)) {
+            if (is_file($tmp) && !@unlink($tmp)
+                && DIRECTORY_SEPARATOR === '\\' && !is_link($tmp) && @chmod($tmp, 0666)) {
+                // A failed Windows rename can leave our staging file read-only.
                 @unlink($tmp);
             }
         }
-
-        clearstatcache(true, $file);
-        if (function_exists('opcache_invalidate')) {
-            @opcache_invalidate($file, true);
-        }
-
-        return true;
     }
 }

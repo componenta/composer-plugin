@@ -6,6 +6,7 @@
     "require": {
         "php": "^8.4",
         "ext-tokenizer": "*",
+        "componenta/file-writer": "^1.0",
         "composer-plugin-api": "^2.6"
     },
     "require-dev": {

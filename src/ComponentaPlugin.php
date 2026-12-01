@@ -119,9 +119,8 @@ final class ComponentaPlugin implements PluginInterface, EventSubscriberInterfac
     private function providerFilePath(): string
     {
         $extra = $this->composer->getPackage()->getExtra();
-        $componenta = $extra['componenta'] ?? [];
-        if (array_key_exists('componenta', $extra)
-            && (!is_array($extra['componenta']) || ($componenta !== [] && array_is_list($componenta)))) {
+        $componenta = array_key_exists('componenta', $extra) ? $extra['componenta'] : [];
+        if (!is_array($componenta) || ($componenta !== [] && array_is_list($componenta))) {
             throw new UnexpectedValueException('Root extra.componenta must be an object.');
         }
         $file = array_key_exists('config-providers-file', $componenta)
@@ -149,7 +148,11 @@ final class ComponentaPlugin implements PluginInterface, EventSubscriberInterfac
         // Preserve the CLI manifest's logical location when it identifies
         // the same file. For a different programmatic source, use that source.
         $composerFile = Factory::getComposerFile();
-        $globalConfig = $config->get('home') . '/config.json';
+        $home = $config->get('home');
+        if (!is_string($home)) {
+            throw new UnexpectedValueException('Composer config "home" must be a string.');
+        }
+        $globalConfig = $home . '/config.json';
         if ($source !== $globalConfig && is_file($source)
             && realpath($composerFile) !== realpath($source)) {
             $composerFile = $source;
