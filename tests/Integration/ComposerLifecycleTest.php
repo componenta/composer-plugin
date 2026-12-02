@@ -2,11 +2,34 @@
 
 declare(strict_types=1);
 
+use Composer\InstalledVersions;
 use Symfony\Component\Process\Process;
 
 function lifecycleJson(string $path, array $data): void
 {
     file_put_contents($path, json_encode($data, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+}
+
+function lifecycleRepositories(string $packages): array
+{
+    $repositories = [
+        ['packagist.org' => false],
+        ['type' => 'path', 'url' => $packages . '/*', 'options' => ['symlink' => false]],
+    ];
+    foreach (['componenta/file-writer', 'componenta/resource-stream-writer'] as $name) {
+        $path = InstalledVersions::getInstallPath($name);
+        $version = InstalledVersions::getPrettyVersion($name);
+        if ($path === null || $version === null) {
+            throw new RuntimeException('Missing installed lifecycle fixture package ' . $name);
+        }
+        $repositories[] = [
+            'type' => 'path',
+            'url' => $path,
+            'options' => ['symlink' => false, 'versions' => [$name => $version]],
+        ];
+    }
+
+    return $repositories;
 }
 
 function lifecycleRemoveTree(string $directory): void
@@ -92,10 +115,7 @@ it('generates manifests across real Composer installation, upgrade from v1.0.3, 
             'name' => 'example/application',
             'require' => ['componenta/composer-plugin' => '^1.0 || ^2.0', 'example/runtime' => '^1.0'],
             'require-dev' => ['example/development' => '^1.0'],
-            'repositories' => [
-                ['packagist.org' => false],
-                ['type' => 'path', 'url' => $packages . '/*', 'options' => ['symlink' => false]],
-            ],
+            'repositories' => lifecycleRepositories($packages),
             'config' => ['allow-plugins' => ['componenta/composer-plugin' => true]],
         ]);
         $file = $project . '/config/componenta-providers.php';
@@ -235,10 +255,7 @@ it('preserves inline alias provider ordering between install and a separate dump
                 'example/a-feature' => '^1.0',
                 'example/z-dependency' => 'dev-main as 2.0.x-dev',
             ],
-            'repositories' => [
-                ['packagist.org' => false],
-                ['type' => 'path', 'url' => $packages . '/*', 'options' => ['symlink' => false]],
-            ],
+            'repositories' => lifecycleRepositories($packages),
             'config' => ['allow-plugins' => ['componenta/composer-plugin' => true]],
         ]);
 

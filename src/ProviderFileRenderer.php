@@ -7,7 +7,8 @@ namespace Componenta\ComposerPlugin;
 final readonly class ProviderFileRenderer
 {
     /**
-     * @param list<class-string> $providers
+     * @param array<array-key, mixed> $providers A list of provider class names to validate and render.
+     * @throws \UnexpectedValueException When the array is not a list of valid provider names.
      */
     public function render(array $providers): string
     {

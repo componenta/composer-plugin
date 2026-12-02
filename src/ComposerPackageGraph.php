@@ -129,7 +129,11 @@ final readonly class ComposerPackageGraph
      */
     private function additionalAliases(Composer $composer, array $packages, array $known): array
     {
-        $file = $composer->getConfig()->get('vendor-dir') . '/composer/installed.php';
+        $vendorDirectory = $composer->getConfig()->get('vendor-dir');
+        if (!is_string($vendorDirectory)) {
+            throw new UnexpectedValueException('Composer config "vendor-dir" must be a string.');
+        }
+        $file = $vendorDirectory . '/composer/installed.php';
         $records = new InstalledMetadataReader()->versions($file);
         $parser = new VersionParser();
         $aliases = [];

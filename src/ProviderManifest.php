@@ -56,6 +56,7 @@ final readonly class ProviderManifest
         $remaining = [];
         $dependants = [];
         $positions = [];
+        /** @var SplPriorityQueue<int, string> $queue */
         $queue = new SplPriorityQueue();
         $queue->setExtractFlags(SplPriorityQueue::EXTR_DATA);
 
@@ -73,6 +74,7 @@ final readonly class ProviderManifest
 
         $ordered = [];
         while (!$queue->isEmpty()) {
+            /** @var string $name EXTR_DATA extracts the inserted package name. */
             $name = $queue->extract();
             $ordered[] = $this->packages[$name];
             foreach ($dependants[$name] ?? [] as $dependant) {
