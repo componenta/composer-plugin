@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - refactor/provider-generation
+      - 'audit/verified-*'
   pull_request:
   workflow_dispatch:
 
@@ -13,13 +14,17 @@ permissions:
 
 jobs:
   test:
-    name: PHP ${{ matrix.php }} / Composer 2
-    runs-on: ubuntu-latest
+    name: PHP ${{ matrix.php }} / Composer 2 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         php: ['8.4', '8.5']
+        include:
+          - os: windows-2025
+            php: '8.5'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -32,6 +37,10 @@ jobs:
           coverage: none
       - name: Validate package metadata
         run: composer validate --strict
+      - name: Resolve Writer dependencies from published GitHub tags
+        run: |
+          composer config repositories.resource-stream-writer git https://github.com/componenta/resource-stream-writer.git
+          composer config repositories.file-writer git https://github.com/componenta/file-writer.git
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Test
