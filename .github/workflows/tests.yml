@@ -36,10 +36,6 @@ jobs:
           coverage: none
       - name: Validate package metadata
         run: composer validate --strict
-      - name: Resolve Writer dependencies from published GitHub tags
-        run: |
-          composer config repositories.resource-stream-writer git https://github.com/componenta/resource-stream-writer.git
-          composer config repositories.file-writer git https://github.com/componenta/file-writer.git
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Test
