@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\ComposerPlugin\ProviderFileWriter;
+use PHPUnit\Framework\Assert;
 use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
@@ -26,6 +27,10 @@ afterEach(function (): void {
 });
 
 it('preserves existing permission bits when replacing a provider file', function (): void {
+    if (PHP_OS_FAMILY === 'Windows') {
+        Assert::markTestSkipped('POSIX permission bits');
+    }
+
     $file = $this->directory . '/providers.php';
     file_put_contents($file, '<?php return [];');
     chmod($file, 0640);
@@ -34,9 +39,13 @@ it('preserves existing permission bits when replacing a provider file', function
     clearstatcache(true, $file);
     expect(fileperms($file) & 0777)->toBe(0640)
         ->and(require $file)->toBe(['Example\\Provider']);
-})->skip(PHP_OS_FAMILY === 'Windows', 'POSIX permission bits');
+});
 
 it('uses the process umask for a newly generated file', function (): void {
+    if (PHP_OS_FAMILY === 'Windows') {
+        Assert::markTestSkipped('POSIX permission bits');
+    }
+
     $file = $this->directory . '/providers.php';
     $old = umask(0027);
     try {
@@ -46,9 +55,13 @@ it('uses the process umask for a newly generated file', function (): void {
     } finally {
         umask($old);
     }
-})->skip(PHP_OS_FAMILY === 'Windows', 'POSIX permission bits');
+});
 
 it('does not replace symbolic links or modify their targets', function (): void {
+    if (PHP_OS_FAMILY === 'Windows') {
+        Assert::markTestSkipped('Symlink privileges vary on Windows');
+    }
+
     $target = $this->directory . '/target.php';
     $file = $this->directory . '/providers.php';
     file_put_contents($target, 'original');
@@ -57,14 +70,14 @@ it('does not replace symbolic links or modify their targets', function (): void 
     expect(fn() => (new ProviderFileWriter())->write($file, []))->toThrow(RuntimeException::class);
     expect(is_link($file))->toBeTrue()
         ->and(file_get_contents($target))->toBe('original');
-})->skip(PHP_OS_FAMILY === 'Windows', 'Symlink privileges vary on Windows');
+});
 
 it('replaces the generated file without changing another name for its old contents', function (): void {
     $original = $this->directory . '/previous.php';
     $file = $this->directory . '/providers.php';
     file_put_contents($original, '<?php return ["old"];');
     if (!@link($original, $file)) {
-        test()->markTestSkipped('The fixture filesystem does not support hard links.');
+        Assert::markTestSkipped('The fixture filesystem does not support hard links.');
     }
 
     expect((new ProviderFileWriter())->write($file, ['Example\Provider']))->toBeTrue()
@@ -95,6 +108,10 @@ it('rejects stream wrappers before any file operation', function (): void {
 });
 
 it('preserves the previous file when its directory cannot accept a temporary file', function (): void {
+    if (PHP_OS_FAMILY === 'Windows') {
+        Assert::markTestSkipped('POSIX permission bits');
+    }
+
     $file = $this->directory . '/providers.php';
     file_put_contents($file, 'original');
     chmod($this->directory, 0500);
@@ -102,7 +119,7 @@ it('preserves the previous file when its directory cannot accept a temporary fil
     try {
         clearstatcache(true, $this->directory);
         if (is_writable($this->directory)) {
-            $this->markTestSkipped('The effective user can write despite the directory permissions.');
+            Assert::markTestSkipped('The effective user can write despite the directory permissions.');
         }
         expect(fn() => (new ProviderFileWriter())->write($file, ['Example\\Provider']))
             ->toThrow(RuntimeException::class, 'Unable to write to directory');
@@ -111,9 +128,13 @@ it('preserves the previous file when its directory cannot accept a temporary fil
     } finally {
         chmod($this->directory, 0700);
     }
-})->skip(PHP_OS_FAMILY === 'Windows', 'POSIX permission bits');
+});
 
 it('rejects a dangling symbolic link without creating its target', function (): void {
+    if (PHP_OS_FAMILY === 'Windows') {
+        Assert::markTestSkipped('Symlink privileges vary on Windows');
+    }
+
     $target = $this->directory . '/missing.php';
     $file = $this->directory . '/providers.php';
     symlink($target, $file);
@@ -121,7 +142,7 @@ it('rejects a dangling symbolic link without creating its target', function (): 
     expect(fn() => (new ProviderFileWriter())->write($file, []))->toThrow(RuntimeException::class);
     expect(is_link($file))->toBeTrue()
         ->and(file_exists($target))->toBeFalse();
-})->skip(PHP_OS_FAMILY === 'Windows', 'Symlink privileges vary on Windows');
+});
 
 it('publishes a complete manifest without in-place truncation or locking', function (string $unavailableFunction): void {
     $file = $this->directory . '/providers.php';
@@ -151,6 +172,10 @@ PHP;
 })->with(['ftruncate', 'flock']);
 
 it('cleans up staging after a read-only Windows manifest cannot be replaced', function (): void {
+    if (PHP_OS_FAMILY !== 'Windows') {
+        Assert::markTestSkipped('Windows read-only attribute');
+    }
+
     $file = $this->directory . '/providers.php';
     file_put_contents($file, 'original');
     chmod($file, 0444);
@@ -181,4 +206,4 @@ PHP;
             }
         }
     }
-})->skip(PHP_OS_FAMILY !== 'Windows', 'Windows read-only attribute');
+});

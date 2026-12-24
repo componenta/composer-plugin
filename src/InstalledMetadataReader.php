@@ -7,10 +7,15 @@ namespace Componenta\ComposerPlugin;
 use PhpToken;
 use UnexpectedValueException;
 
-/** Reads Composer's generated array literal without executing PHP. @internal */
+/**
+ * Reads Composer's generated array literal without executing PHP.
+ *
+ * @internal
+ * @phpstan-type VersionRecord array{version?: non-empty-string, reference?: string|null, aliases?: list<non-empty-string>, ...}
+ */
 final readonly class InstalledMetadataReader
 {
-    /** @return array<string, mixed> */
+    /** @return array<string, VersionRecord> */
     public function versions(string $file): array
     {
         if (!is_file($file)) {
@@ -40,11 +45,7 @@ final readonly class InstalledMetadataReader
                 throw new UnexpectedValueException('Expected a single returned array containing versions.');
             }
 
-            foreach ($data['versions'] as $name => $record) {
-                if (!is_string($name) || $name === '' || !is_array($record)) {
-                    throw new UnexpectedValueException('Expected a map of package names to metadata records.');
-                }
-            }
+            $this->validateVersions($data['versions']);
 
             return $data['versions'];
         } catch (UnexpectedValueException $exception) {
@@ -53,6 +54,36 @@ final readonly class InstalledMetadataReader
                 0,
                 $exception,
             );
+        }
+    }
+
+    /**
+     * Virtual packages can omit version fields. Check present fields before filtering stale records.
+     *
+     * @param array<array-key, mixed> $versions
+     * @phpstan-assert array<string, VersionRecord> $versions
+     */
+    private function validateVersions(array $versions): void
+    {
+        foreach ($versions as $name => $record) {
+            if (!is_string($name) || $name === '' || !is_array($record)) {
+                throw new UnexpectedValueException('Expected a map of package names to metadata records.');
+            }
+            if (array_key_exists('version', $record) && (!is_string($record['version']) || $record['version'] === '')) {
+                throw new UnexpectedValueException(sprintf('Invalid Composer version for "%s".', $name));
+            }
+            if (isset($record['reference']) && !is_string($record['reference'])) {
+                throw new UnexpectedValueException(sprintf('Invalid Composer reference for "%s".', $name));
+            }
+            if (!array_key_exists('aliases', $record)) {
+                continue;
+            }
+
+            $aliases = $record['aliases'];
+            if (!is_array($aliases) || !array_is_list($aliases)
+                || !array_all($aliases, static fn(mixed $alias): bool => is_string($alias) && $alias !== '')) {
+                throw new UnexpectedValueException(sprintf('Invalid Composer aliases for "%s".', $name));
+            }
         }
     }
 

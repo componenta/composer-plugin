@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\ComposerPlugin\InstalledMetadataReader;
+use PHPUnit\Framework\Assert;
 
 beforeEach(function (): void {
     $this->directory = sys_get_temp_dir() . '/componenta-installed-metadata-' . bin2hex(random_bytes(8));
@@ -126,6 +127,10 @@ it('distinguishes a missing metadata file from an existing directory', function 
 });
 
 it('rejects a dangling metadata symlink while allowing a valid file symlink', function (): void {
+    if (PHP_OS_FAMILY === 'Windows') {
+        Assert::markTestSkipped('Symlink privileges vary on Windows');
+    }
+
     $reader = new InstalledMetadataReader();
     $target = $this->directory . '/target.php';
     symlink($target, $this->file);
@@ -140,4 +145,4 @@ it('rejects a dangling metadata symlink while allowing a valid file symlink', fu
             unlink($target);
         }
     }
-})->skip(PHP_OS_FAMILY === 'Windows', 'Symlink privileges vary on Windows');
+});

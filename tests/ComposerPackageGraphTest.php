@@ -16,6 +16,7 @@ use Composer\Script\ScriptEvents;
 use Composer\Semver\Constraint\Constraint;
 use Composer\Semver\VersionParser;
 use Composer\Util\Platform;
+use PHPUnit\Framework\Assert;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputOption;
@@ -185,6 +186,10 @@ it('resolves self.version requirements rewritten by the dependent package alias'
 });
 
 it('resolves relative provider output from the logical project directory of a symlinked composer file', function (): void {
+    if (PHP_OS_FAMILY === 'Windows') {
+        Assert::markTestSkipped('Symlink privileges vary on Windows');
+    }
+
     $metadata = $this->directory . '/metadata';
     mkdir($metadata);
     $manifest = $metadata . '/composer.json';
@@ -223,7 +228,7 @@ it('resolves relative provider output from the logical project directory of a sy
         unlink($manifest);
         rmdir($metadata);
     }
-})->skip(PHP_OS_FAMILY === 'Windows', 'Symlink privileges vary on Windows');
+});
 
 it('skips only final install events in non-installing command modes and resets on a subsequent command', function (): void {
     $composer = graphComposer(
@@ -328,6 +333,39 @@ it('restores persisted inline aliases without adding absent or differently versi
         rmdir(dirname($vendor));
     }
 });
+
+it('preserves the previous manifest when installed version metadata is malformed', function (array $invalid): void {
+    $composer = graphComposer($this->directory, ['componenta' => ['config-providers-file' => $this->file]]);
+    $repository = $composer->getRepositoryManager()->getLocalRepository();
+    $repository->addPackage(graphPackage('example/package', 'Example\\NewProvider'));
+    $previous = "<?php return ['PreviousProvider'];\n";
+    file_put_contents($this->file, $previous);
+    $vendor = $this->directory . '/vendor/composer';
+    mkdir($vendor, 0775, true);
+    $installed = $vendor . '/installed.php';
+
+    try {
+        $record = $invalid + ['version' => '1.0.0.0', 'reference' => null, 'aliases' => []];
+        $data = ['versions' => ['example/package' => $record]];
+        file_put_contents($installed, '<?php return ' . var_export($data, true) . ';');
+
+        expect(fn() => runProviderGraph($composer, true))->toThrow(UnexpectedValueException::class)
+            ->and(file_get_contents($this->file))->toBe($previous);
+    } finally {
+        unlink($installed);
+        rmdir($vendor);
+        rmdir(dirname($vendor));
+    }
+})->with([
+    'null aliases' => [['aliases' => null]],
+    'non-list aliases' => [['aliases' => ['key' => '2.0.x-dev']]],
+    'non-string alias' => [['aliases' => [42]]],
+    'empty alias' => [['aliases' => ['']]],
+    'non-string version' => [['version' => 1]],
+    'empty version' => [['version' => '']],
+    'null version' => [['version' => null]],
+    'non-string reference' => [['reference' => false]],
+]);
 
 it('does not invent circular provider dependencies from native platform requirements', function (): void {
     $composer = graphComposer($this->directory, ['componenta' => ['config-providers-file' => $this->file]]);

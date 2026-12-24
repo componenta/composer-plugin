@@ -6,11 +6,11 @@
     "require": {
         "php": "^8.4",
         "ext-tokenizer": "*",
-        "componenta/file-writer": "^1.0",
+        "componenta/file-writer": "^1.0.2",
         "composer-plugin-api": "^2.6"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^4.0 || ^5.5",
         "composer/composer": "^2.6"
     },
     "autoload": {
@@ -26,7 +26,8 @@
     "extra": {
         "class": "Componenta\\ComposerPlugin\\ComponentaPlugin",
         "branch-alias": {
-            "dev-main": "2.0.x-dev"
+            "dev-main": "2.0.x-dev",
+            "dev-dev": "2.0.x-dev"
         }
     },
     "config": {

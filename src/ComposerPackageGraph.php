@@ -144,7 +144,7 @@ final readonly class ComposerPackageGraph
             }
 
             $record = $records[$name] ?? null;
-            if (!is_array($record) || ($record['version'] ?? null) !== $package->getVersion()) {
+            if (($record['version'] ?? null) !== $package->getVersion()) {
                 continue;
             }
 
@@ -157,15 +157,7 @@ final readonly class ComposerPackageGraph
                 continue;
             }
 
-            $versions = $record['aliases'] ?? [];
-            if (!is_array($versions) || !array_is_list($versions)) {
-                throw new UnexpectedValueException(sprintf('Invalid Composer aliases for "%s".', $name));
-            }
-
-            foreach ($versions as $prettyVersion) {
-                if (!is_string($prettyVersion)) {
-                    throw new UnexpectedValueException(sprintf('Invalid Composer alias for "%s".', $name));
-                }
+            foreach ($record['aliases'] ?? [] as $prettyVersion) {
                 $version = $parser->normalize($prettyVersion);
                 if ($version === $package->getVersion() || isset($known[$name][$version])) {
                     continue;
